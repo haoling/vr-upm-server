@@ -2,6 +2,9 @@ import {
   ApiError,
   BuildDetail,
   BuildListResponse,
+  DeviceToken,
+  DeviceTokenCreateResponse,
+  DeviceTokenListResponse,
   HealthResponse,
   PackageDetail,
   PackageListResponse,
@@ -101,6 +104,24 @@ export const api = {
   publishBuild: (id: number) => sendJson("POST", `/api/builds/${id}/publish`, {}, BuildDetail),
   registry: () => getJson("/api/registry", RegistryInfo),
   published: () => getJson("/api/published", PublishedListResponse),
+  tokens: () => getJson("/api/tokens", DeviceTokenListResponse),
+  createToken: (name: string) => sendJson("POST", "/api/tokens", { name }, DeviceTokenCreateResponse),
+  revokeToken: (id: number) => sendJson("POST", `/api/tokens/${id}/revoke`, {}, DeviceToken),
+  restoreToken: (id: number) => sendJson("POST", `/api/tokens/${id}/restore`, {}, DeviceToken),
+  deleteToken: async (id: number): Promise<void> => {
+    const res = await fetch(`/api/tokens/${id}`, { method: "DELETE" });
+    if (!res.ok) throw toApiRequestError(res.status, await res.text());
+  },
+  /** Unity に取り込むと接続設定が入る unitypackage を作って受け取る */
+  setupPackage: async (body: { token: string; scopes: string[]; registryUrl?: string }): Promise<Blob> => {
+    const res = await fetch("/api/setup-package", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw toApiRequestError(res.status, await res.text());
+    return res.blob();
+  },
   discardBuild: async (id: number): Promise<void> => {
     const res = await fetch(`/api/builds/${id}`, { method: "DELETE" });
     if (!res.ok) throw toApiRequestError(res.status, await res.text());

@@ -300,7 +300,7 @@ describe("publish の失敗時の扱い", () => {
       expect(res.status).toBe(503);
       expect(ApiError.parse(await res.json()).code).toBe("registry-not-configured");
       const info = RegistryInfo.parse(await (await json("GET", "/api/registry")).json());
-      expect(info).toEqual({ url: registry.url ?? null, publishEnabled: false });
+      expect(info).toEqual({ url: registry.url ?? null, publishEnabled: false, publicUrl: null, tokensEnabled: false });
     }
   });
 
@@ -308,7 +308,7 @@ describe("publish の失敗時の扱い", () => {
     const { json } = setup();
     const res = await json("GET", "/api/registry");
     const text = await res.text();
-    expect(RegistryInfo.parse(JSON.parse(text))).toEqual({ url: verdaccio.url, publishEnabled: true });
+    expect(RegistryInfo.parse(JSON.parse(text))).toEqual({ url: verdaccio.url, publishEnabled: true, publicUrl: null, tokensEnabled: false });
     expect(text).not.toContain(publisherToken);
   });
 
