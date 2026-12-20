@@ -28,7 +28,7 @@ function download(blob: Blob, filename: string) {
 }
 
 /** 発行直後だけ出す。トークン本体はここで画面を閉じたら二度と見られない */
-function IssuedToken({ token, secret, url, scopes, onClose }: { token: DeviceToken; secret: string; url: string; scopes: string[]; onClose: () => void }) {
+function IssuedToken({ token, secret, url, scopes, canDownload, onClose }: { token: DeviceToken; secret: string; url: string; scopes: string[]; canDownload: boolean; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="issued" aria-label="発行したトークン">
@@ -41,6 +41,7 @@ function IssuedToken({ token, secret, url, scopes, onClose }: { token: DeviceTok
         <button
           type="button"
           className="primary"
+          disabled={!canDownload}
           onClick={() => {
             setError(null);
             api.setupPackage({ token: secret, scopes, registryUrl: url }).then(
@@ -82,8 +83,11 @@ export function UnitySetupPage() {
   }, [derived.join(","), scopesInput]);
 
   const info = registry.status === "ready" ? registry.data : null;
-  const url = (info?.publicUrl ?? urlInput.trim()).replace(/\/+$/, "") || "https://upm.example.com";
-  const scopes = parseScopes(scopesInput || "com.haoling");
+  // URL はサーバーの REGISTRY_PUBLIC_URL が正。未設定のときだけ手入力(ダミーの URL は出さない)
+  const realUrl = (info?.publicUrl ?? urlInput.trim()).replace(/\/+$/, "");
+  const url = realUrl || "<レジストリの URL>";
+  const scopes = parseScopes(scopesInput);
+  const ready = realUrl !== "" && scopes.length > 0;
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -118,7 +122,11 @@ export function UnitySetupPage() {
         <dt>scope</dt>
         <dd>
           <input value={scopesInput} onChange={(e) => setScopesInput(e.target.value)} placeholder="com.haoling" size={32} />{" "}
-          <span className="hint">パッケージ名の先頭(例: com.haoling.shop.item → com.haoling)。カンマ区切りで複数</span>
+          <span className="hint">
+            登録済みの Package 全部の scope が自動で入ります(パッケージ名の先頭 2 区切り。例: com.haoling.shop.item → com.haoling)。新しい接頭辞のパッケージを足したら、設定パッケージを取り込み直してください。
+            scope は「この接頭辞の名前はこのレジストリで探す」という意味で、パッケージが自動でインストールされることはありません。
+            <code>com</code> のように広すぎる scope にすると、Unity 標準の <code>com.unity.*</code> までこのレジストリで探して見つからなくなるので避けてください。
+          </span>
         </dd>
       </dl>
 
@@ -129,7 +137,7 @@ export function UnitySetupPage() {
         </p>
       )}
       {issued && (
-        <IssuedToken token={issued.token} secret={issued.secret} url={url} scopes={scopes} onClose={() => setIssued(null)} />
+        <IssuedToken token={issued.token} secret={issued.secret} url={url} scopes={scopes} canDownload={ready} onClose={() => setIssued(null)} />
       )}
       <form
         className="upload-form"
