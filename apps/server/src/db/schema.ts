@@ -81,3 +81,19 @@ export const knownPackages = sqliteTable("known_packages", {
   detectRules: text("detect_rules", { mode: "json" }).notNull(),
   replacementDependency: text("replacement_dependency"),
 });
+
+/**
+ * Unity 用の端末トークン。端末ごとに Verdaccio の htpasswd ユーザー(`device-xxxx`)を 1 つ作る。
+ * トークン本体(レジストリが返す値)は保存しない。無効化はユーザー行の削除で、有効化は同じパスワードを書き戻す
+ * (トークンの中身はユーザー名とパスワードなので、書き戻せば同じトークンがまた通る)。
+ */
+export const deviceTokens = sqliteTable("device_tokens", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  username: text("username").notNull().unique(),
+  /** htpasswd の `{SHA}...`(平文のパスワードは保存しない) */
+  passwordHash: text("password_hash").notNull(),
+  status: text("status", { enum: ["active", "revoked"] }).notNull().default("active"),
+  createdAt: createdAt(),
+  revokedAt: text("revoked_at"),
+});

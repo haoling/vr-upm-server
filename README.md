@@ -60,6 +60,8 @@ k8s マニフェストはこのリポジトリには置かず、GitOps リポジ
 | `MAX_UPLOAD_BYTES` | `4294967296`(4 GiB) | アップロードボディの上限(バイト) |
 | `ALLOWED_ORIGINS` | (空) | 状態を変える API で許可する Origin(カンマ区切り)。管理画面の外部 URL を入れる。`https://*.example.com` 形式のサブドメインのワイルドカードも可 |
 | `REGISTRY_URL` | (空) | publish 先の Verdaccio の URL。クラスタ内の Service を指す(外部 URL 経由にしない) |
+| `REGISTRY_PUBLIC_URL` | (空) | Unity から見えるレジストリの外部 URL(「Unity 接続」画面の案内・設定パッケージに入る) |
+| `REGISTRY_HTPASSWD_PATH` | (空) | Verdaccio と共有する htpasswd ファイル。設定すると「Unity 接続」画面で端末トークンを発行・無効化できる(`REGISTRY_URL` も必要) |
 | `REGISTRY_TOKEN` | (空) | publish 権限を持つサービスアカウント(`publisher`)のトークン。どちらかが空だと publish は無効(503) |
 
 ## UPM 変換(`vr-upm build`)
@@ -257,6 +259,16 @@ alwaysAuth = true
 ```
 
 - `alwaysAuth = true` が必要です(読み取りも認証必須のため。無いと未認証でリクエストして 401 になります)
-- トークンは全端末で共通の 1 つです。Verdaccio では端末ごとの個別失効ができないので、紛失・漏洩したらトークンを作り直し、全端末の `~/.upmconfig.toml` を更新します
+- 端末ごとのトークンは管理画面の「Unity 接続」で発行・無効化・削除できます(下の「端末トークン」)。画面には設定パッケージ(.unitypackage)のダウンロードもあり、取り込むと `manifest.json` と `~/.upmconfig.toml` を自動で設定します
 - scope は `Packages/manifest.json` の `scopes` とパッケージ名の接頭辞で決まります(`com.haoling.booth.shop.item` なら `com.haoling`)
 - レジストリを経由しない環境(ローカルの `http://localhost:4873`)で試すときは、`url` を `http://localhost:4873` に、`[npmAuth."http://localhost:4873"]` に読み替えます
+
+### 端末トークン(管理画面の「Unity 接続」)
+
+Verdaccio のトークンは個別に失効できないので、**端末ごとに htpasswd ユーザー(`device-xxxxxxxx`)を作る**ことで端末単位の無効化を実現しています。
+
+- 発行: ランダムなパスワードで `device-*` ユーザーを htpasswd に書き、Verdaccio にログインしてトークンを得る。トークン本体は発行時の応答でだけ返し、DB には保存しません(DB には名前・ユーザー名・パスワードのハッシュ)
+- 無効化: htpasswd から行を消す(そのトークンは 401/403)。「有効に戻す」で同じ行を書き戻すと同じトークンがまた通る。削除は DB の記録も消す
+- htpasswd のうち `device-` で始まる行だけを管理し、`publisher` / `unity` など手書きの行には触れません。サーバーに htpasswd の書き込み権限が要るので、k8s では Verdaccio と同じ PVC / ボリュームを共有してください(Verdaccio は htpasswd の変更を自動で読み直します)
+- 設定パッケージ(`POST /api/setup-package`)は、レジストリ URL・scope・トークンを埋め込んだ Editor スクリプト入りの unitypackage を作ります。Unity に取り込むと `Packages/manifest.json` の `scopedRegistries` と `~/.upmconfig.toml` を更新し、スクリプト自身を削除します。トークンが入るのでファイルの扱いに注意してください
+- API: `GET/POST /api/tokens`、`POST /api/tokens/:id/revoke`、`POST /api/tokens/:id/restore`、`DELETE /api/tokens/:id`。未設定なら 503 `tokens-not-configured`

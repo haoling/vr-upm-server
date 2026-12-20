@@ -160,9 +160,21 @@ export function buildRoutes({ db, workspaceDir, registry }: { db: Db; workspaceD
 }
 
 /** publish 先の情報と publish 済みバージョンの一覧(DESIGN.md 3.3 の 4〜5)。トークンは返さない */
-export function publishedRoutes({ db, registry, registryUrl }: { db: Db; registry: RegistryTarget | null; registryUrl: string | null }) {
+export function publishedRoutes({
+  db,
+  registry,
+  registryUrl,
+  publicUrl,
+  tokensEnabled,
+}: {
+  db: Db;
+  registry: RegistryTarget | null;
+  registryUrl: string | null;
+  publicUrl: string | null;
+  tokensEnabled: boolean;
+}) {
   return new Hono()
-    .get("/registry", (c) => c.json({ url: registryUrl, publishEnabled: registry !== null } satisfies RegistryInfo))
+    .get("/registry", (c) => c.json({ url: registryUrl, publishEnabled: registry !== null, publicUrl, tokensEnabled } satisfies RegistryInfo))
     .get("/published", (c) => {
       const rows = db
         .select({ build: builds, packageName: packages.name, uploadFilename: uploads.originalFilename })

@@ -20,6 +20,11 @@ const Env = z.object({
   REGISTRY_URL: z.string().url().optional(),
   // publish 権限を持つサービスアカウントのトークン。管理画面にも API にも返さない
   REGISTRY_TOKEN: z.string().min(1).optional(),
+  // Unity から見える外部 URL(設定ガイドに表示する)。クラスタ内の REGISTRY_URL とは別
+  REGISTRY_PUBLIC_URL: z.string().url().optional(),
+  // Verdaccio の htpasswd ファイル(Verdaccio と共有するボリューム)。端末トークンの発行・無効化に使う。
+  // REGISTRY_URL も必要(発行時にログインしてトークンを得るため)
+  REGISTRY_HTPASSWD_PATH: z.string().min(1).optional(),
   WEB_DIST_DIR: z.string().optional(),
   WORKER_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
 });

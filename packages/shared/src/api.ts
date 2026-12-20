@@ -110,6 +110,8 @@ export const ApiErrorCode = z.enum([
   "integrity-mismatch",
   /** レジストリへの publish に失敗した(認証・接続・拒否など) */
   "publish-failed",
+  /** 端末トークンの発行先(REGISTRY_URL / REGISTRY_HTPASSWD_PATH)が設定されていない */
+  "tokens-not-configured",
   "origin-not-allowed",
   "internal-error",
 ]);
@@ -218,9 +220,40 @@ export const RegistryInfo = z.object({
   url: z.string().nullable(),
   /** URL とトークンが揃っていて publish できるか */
   publishEnabled: z.boolean(),
+  /** Unity から見える外部 URL(REGISTRY_PUBLIC_URL)。未設定なら null */
+  publicUrl: z.string().nullable(),
+  /** 端末トークンを発行・無効化できるか(REGISTRY_URL と REGISTRY_HTPASSWD_PATH が揃っている) */
+  tokensEnabled: z.boolean(),
 });
 export type RegistryInfo = z.infer<typeof RegistryInfo>;
 
 /** `GET /api/published`。publish 済みのバージョン(新しい順) */
 export const PublishedListResponse = z.object({ published: z.array(BuildSummary) });
 export type PublishedListResponse = z.infer<typeof PublishedListResponse>;
+
+// ---- 端末トークン(Unity 用の読み取り専用アカウント。端末ごとに発行・無効化する) ----
+
+export const DeviceTokenStatus = z.enum(["active", "revoked"]);
+export type DeviceTokenStatus = z.infer<typeof DeviceTokenStatus>;
+
+export const DeviceToken = z.object({
+  id: z.number().int(),
+  /** 端末の名前(「自宅PC」など) */
+  name: z.string(),
+  /** レジストリ(htpasswd)上のユーザー名。トークン本体ではない */
+  username: z.string(),
+  status: DeviceTokenStatus,
+  createdAt: z.string(),
+  revokedAt: z.string().nullable(),
+});
+export type DeviceToken = z.infer<typeof DeviceToken>;
+
+export const DeviceTokenListResponse = z.object({ tokens: z.array(DeviceToken) });
+export type DeviceTokenListResponse = z.infer<typeof DeviceTokenListResponse>;
+
+export const DeviceTokenCreateRequest = z.object({ name: z.string().trim().min(1).max(100) });
+export type DeviceTokenCreateRequest = z.infer<typeof DeviceTokenCreateRequest>;
+
+/** 発行直後の応答。`secret`(トークン本体)はこの 1 回だけ返す。サーバーは保存しない */
+export const DeviceTokenCreateResponse = z.object({ token: DeviceToken, secret: z.string() });
+export type DeviceTokenCreateResponse = z.infer<typeof DeviceTokenCreateResponse>;
