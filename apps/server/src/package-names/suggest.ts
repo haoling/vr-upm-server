@@ -104,17 +104,21 @@ export async function llmSlug(input: SuggestInput, llm: LlmOptions): Promise<{ s
       body: JSON.stringify({
         model: llm.model,
         temperature: 0,
-        max_tokens: 60,
+        // liquid/lfm-3-1.7b は思考(reasoning)に 1000 トークン前後使ってから答えるので、少ないと content が空になる
+        max_tokens: 3000,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: user },
         ],
       }),
-      signal: AbortSignal.timeout(llm.timeoutMs ?? 20_000),
+      signal: AbortSignal.timeout(llm.timeoutMs ?? 60_000),
     });
     if (!res.ok) return { slug: null, note: `LLM が応答しませんでした(HTTP ${res.status})` };
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const data = (await res.json()) as { choices?: { finish_reason?: string; message?: { content?: string | null } }[] };
     const content = data.choices?.[0]?.message?.content ?? "";
+    if (!content.trim()) {
+      return { slug: null, note: `LLM の答えが空でした(finish_reason: ${data.choices?.[0]?.finish_reason ?? "不明"})` };
+    }
     // 小さいモデルは JSON の前後に文を付けることがあるので、{...} を探す。無ければ本文をそのまま slug の元にする
     const json = /\{[^{}]*\}/.exec(content)?.[0];
     let raw = content;
@@ -126,7 +130,7 @@ export async function llmSlug(input: SuggestInput, llm: LlmOptions): Promise<{ s
       }
     }
     const slug = slugify(raw);
-    return slug ? { slug } : { slug: null, note: "LLM の答えから名前を作れませんでした" };
+    return slug ? { slug } : { slug: null, note: `LLM の答えから名前を作れませんでした(答え: ${content.replace(/\s+/g, " ").slice(0, 60)})` };
   } catch (err) {
     return { slug: null, note: `LLM に接続できませんでした(${err instanceof Error ? err.message : String(err)})` };
   }

@@ -76,6 +76,11 @@ describe("suggestPackageName", () => {
     expect(r.packageName).toBe("com.haoling.booth.package");
     expect(r.note).toContain("401");
   });
+  it("LLM の content が空(思考で token を使い切った)でも理由を返す", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ choices: [{ finish_reason: "length", message: { content: null } }] }))) as unknown as typeof fetch;
+    const r = await suggestPackageName({ ...base, displayName: "ねこ耳" }, { apiKey: "k", model: "m", fetch: f });
+    expect(r.note).toContain("length");
+  });
   it("LLM が未設定でも連番の名前を返す", async () => {
     const r = await suggestPackageName({ ...base, displayName: "ねこ耳", existing: new Set(["com.haoling.booth.package"]) }, null);
     expect(r).toMatchObject({ packageName: "com.haoling.booth.package-2", source: "fallback" });
