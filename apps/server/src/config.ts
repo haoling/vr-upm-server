@@ -25,6 +25,14 @@ const Env = z.object({
   // Verdaccio の htpasswd ファイル(Verdaccio と共有するボリューム)。端末トークンの発行・無効化に使う。
   // REGISTRY_URL も必要(発行時にログインしてトークンを得るため)
   REGISTRY_HTPASSWD_PATH: z.string().min(1).optional(),
+  // パッケージ名の提案(`POST /api/package-names/suggest`)の接頭辞。例: com.haoling.booth → com.haoling.booth.<名前>
+  PACKAGE_NAME_PREFIX: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]*$/)
+    .default("com.haoling.booth"),
+  // 英数字の手がかりが無い名前(日本語など)を、OpenRouter の LLM に英語の短い名前にさせる。キーが無ければ LLM は使わない
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_MODEL: z.string().min(1).default("liquid/lfm-3-1.7b"),
   WEB_DIST_DIR: z.string().optional(),
   WORKER_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
 });

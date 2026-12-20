@@ -87,6 +87,8 @@ function Editor({
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState<string | null>(null);
 
   // ツリーでの変更を、除外 glob のテキスト欄にも反映する
   useEffect(() => {
@@ -96,6 +98,22 @@ function Editor({
   const set = (patch: Partial<PackageFormValues>) => {
     setNotice(null);
     setValues((v) => ({ ...v, ...patch }));
+  };
+
+  /** 表示名・ルート・ファイル名(・README)からパッケージ名を作る */
+  const suggestName = async () => {
+    setSuggesting(true);
+    setSuggestNote(null);
+    try {
+      const res = await api.suggestPackageName({ uploadId: upload?.id, displayName: values.displayName, rootPath: values.rootPath });
+      set({ packageName: res.packageName });
+      const how = { heuristic: "表示名などの英数字から作りました", llm: "LLM に英語の名前を考えさせました", fallback: "手がかりがなく連番にしました" }[res.source];
+      setSuggestNote(`${how}。${res.note ?? ""}`.trim());
+    } catch (err) {
+      setSuggestNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSuggesting(false);
+    }
   };
 
   /** 検証して保存する。成功したら保存済みの Package を返す */
@@ -152,7 +170,17 @@ function Editor({
           パッケージ名
           <div className="hint">例: com.haoling.booth.shop.item(作成後は変更不可)</div>
         </label>
-        <input id="f-name" value={values.packageName} disabled={pkg !== null} onChange={(e) => set({ packageName: e.target.value })} />
+        <div>
+          <input id="f-name" value={values.packageName} disabled={pkg !== null} onChange={(e) => set({ packageName: e.target.value })} />
+          {pkg === null && (
+            <div className="actions">
+              <button type="button" disabled={suggesting || (values.displayName.trim() === "" && values.rootPath === "")} onClick={() => void suggestName()}>
+                {suggesting ? "考え中…" : "表示名・README から自動で作る"}
+              </button>
+              {suggestNote && <span className="hint">{suggestNote}</span>}
+            </div>
+          )}
+        </div>
 
         <label htmlFor="f-display">表示名</label>
         <input id="f-display" value={values.displayName} onChange={(e) => set({ displayName: e.target.value })} />
