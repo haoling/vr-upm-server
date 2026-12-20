@@ -52,8 +52,20 @@ export function uniqueName(base: string, existing: Set<string>): string {
   }
 }
 
-/** 表示名に英数字の手がかりがあれば、それで作る */
+/** 日本語などの非 ASCII 文字を含むか(記号・空白を除く) */
+const hasNonAscii = (text: string) => /[^\x00-\x7f]/.test(text.normalize("NFKC").replace(/[\s\p{P}\p{S}]/gu, ""));
+
+/**
+ * 表示名が英数字だけのとき、それで作る。
+ * 日本語が混ざる名前(例: 「Quest対応ワールド固定ギミック」)から英字だけを拾うと、意味の無い名前(`quest`)になるので、
+ * LLM が使えないときの代わり({@link asciiPartSlug})に回す。
+ */
 function displaySlug(input: SuggestInput): string | null {
+  return hasNonAscii(input.displayName) ? null : slugify(input.displayName);
+}
+
+/** 日本語が混ざる表示名から、英数字の部分だけで作る(LLM が使えないときの代わり) */
+function asciiPartSlug(input: SuggestInput): string | null {
   return slugify(input.displayName);
 }
 
@@ -121,9 +133,9 @@ export async function llmSlug(input: SuggestInput, llm: LlmOptions): Promise<{ s
 }
 
 /**
- * 1. 表示名に英数字があれば、それで作る(LLM は使わない)
- * 2. 無ければ(日本語だけなど)LLM に、表示名・フォルダ名・ファイル名・README から英語の短い名前を考えさせる
- * 3. LLM が使えない・失敗したときは、フォルダ名やファイル名の英数字で作り、それも無ければ連番
+ * 1. 表示名が英数字だけなら、それで作る(LLM は使わない)
+ * 2. 日本語が含まれるなら LLM に、表示名・フォルダ名・ファイル名・README から英語の短い名前を考えさせる
+ * 3. LLM が使えない・失敗したときは、表示名の英数字の部分・フォルダ名・ファイル名の順に英数字で作り、それも無ければ連番
  */
 export async function suggestPackageName(input: SuggestInput, llm: LlmOptions | null): Promise<Suggestion> {
   const make = (slug: string) => uniqueName(`${input.prefix}.${slug}`, input.existing);
@@ -139,8 +151,8 @@ export async function suggestPackageName(input: SuggestInput, llm: LlmOptions | 
   } else {
     note = "表示名に英数字が無く、LLM(OPENROUTER_API_KEY)も未設定です";
   }
-  const folder = folderSlug(input);
-  if (folder) return { packageName: make(folder), source: "heuristic", note: `${note}。フォルダ名・ファイル名から作りました` };
+  const folder = asciiPartSlug(input) ?? folderSlug(input);
+  if (folder) return { packageName: make(folder), source: "heuristic", note: `${note}。表示名の英数字・フォルダ名・ファイル名から作りました` };
   return { packageName: make("package"), source: "fallback", note: `${note ?? "名前の手がかりがありませんでした"}。連番の名前にしたので、手で直してください` };
 }
 

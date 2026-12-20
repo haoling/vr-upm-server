@@ -43,6 +43,18 @@ describe("suggestPackageName", () => {
     expect(r).toEqual({ packageName: "com.haoling.booth.cat-ear-hairpin", source: "heuristic" });
     expect(f).not.toHaveBeenCalled();
   });
+  it("日本語が混ざる表示名は、英字だけを拾わず LLM に任せる(「Quest対応…」が quest にならない)", async () => {
+    const f = llmResponse('{"slug":"quest-compatible-world-fixed-gimmick"}');
+    const r = await suggestPackageName({ ...base, displayName: "Quest対応ワールド固定ギミック" }, { apiKey: "k", model: "m", fetch: f });
+    expect(r).toEqual({ packageName: "com.haoling.booth.quest-compatible-world-fixed-gimmick", source: "llm" });
+    expect(f).toHaveBeenCalledOnce();
+  });
+  it("日本語が混ざる表示名で LLM が使えないときは、英字の部分を使い、理由を返す", async () => {
+    const r = await suggestPackageName({ ...base, displayName: "Quest対応ワールド固定ギミック" }, null);
+    expect(r.packageName).toBe("com.haoling.booth.quest");
+    expect(r.source).toBe("heuristic");
+    expect(r.note).toContain("OPENROUTER_API_KEY");
+  });
   it("LLM が使えないときは、フォルダ名、ファイル名の順に使う", async () => {
     expect((await suggestPackageName({ ...base, displayName: "髪飾り", rootPath: "Assets/Shop/HairPin" }, null)).packageName).toBe("com.haoling.booth.hair-pin");
     expect((await suggestPackageName({ ...base, displayName: "髪飾り", filename: "cat_ear.unitypackage" }, null)).packageName).toBe("com.haoling.booth.cat-ear");
