@@ -257,3 +257,23 @@ export type DeviceTokenCreateRequest = z.infer<typeof DeviceTokenCreateRequest>;
 /** 発行直後の応答。`secret`(トークン本体)はこの 1 回だけ返す。サーバーは保存しない */
 export const DeviceTokenCreateResponse = z.object({ token: DeviceToken, secret: z.string() });
 export type DeviceTokenCreateResponse = z.infer<typeof DeviceTokenCreateResponse>;
+
+// ---- パッケージ名の提案 ----
+
+export const PackageNameSuggestRequest = z.object({
+  /** 元にする Upload(README やファイル名を見る) */
+  uploadId: z.number().int().positive().optional(),
+  displayName: z.string().optional(),
+  rootPath: z.string().optional(),
+});
+export type PackageNameSuggestRequest = z.infer<typeof PackageNameSuggestRequest>;
+
+export const PackageNameSuggestResponse = z.object({
+  /** ConvertConfig の packageName にそのまま使える名前(既存の Package と重ならない) */
+  packageName: z.string(),
+  /** どう作ったか: heuristic = 英数字の名前から機械的に、llm = LLM に英語の短い名前を考えさせた、fallback = 手がかりがなく連番 */
+  source: z.enum(["heuristic", "llm", "fallback"]),
+  /** 画面に出す補足(LLM が使えなかった理由など) */
+  note: z.string().optional(),
+});
+export type PackageNameSuggestResponse = z.infer<typeof PackageNameSuggestResponse>;

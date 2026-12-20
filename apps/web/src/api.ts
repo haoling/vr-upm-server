@@ -8,6 +8,7 @@ import {
   HealthResponse,
   PackageDetail,
   PackageListResponse,
+  PackageNameSuggestResponse,
   type PackageSaveRequest,
   PublishedListResponse,
   RegistryInfo,
@@ -104,6 +105,8 @@ export const api = {
   publishBuild: (id: number) => sendJson("POST", `/api/builds/${id}/publish`, {}, BuildDetail),
   registry: () => getJson("/api/registry", RegistryInfo),
   published: () => getJson("/api/published", PublishedListResponse),
+  suggestPackageName: (body: { uploadId?: number; displayName: string; rootPath: string }) =>
+    sendJson("POST", "/api/package-names/suggest", body, PackageNameSuggestResponse),
   tokens: () => getJson("/api/tokens", DeviceTokenListResponse),
   createToken: (name: string) => sendJson("POST", "/api/tokens", { name }, DeviceTokenCreateResponse),
   revokeToken: (id: number) => sendJson("POST", `/api/tokens/${id}/revoke`, {}, DeviceToken),

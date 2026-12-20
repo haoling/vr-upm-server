@@ -62,6 +62,9 @@ k8s マニフェストはこのリポジトリには置かず、GitOps リポジ
 | `REGISTRY_URL` | (空) | publish 先の Verdaccio の URL。クラスタ内の Service を指す(外部 URL 経由にしない) |
 | `REGISTRY_PUBLIC_URL` | (空) | Unity から見えるレジストリの外部 URL(「Unity 接続」画面の案内・設定パッケージに入る) |
 | `REGISTRY_HTPASSWD_PATH` | (空) | Verdaccio と共有する htpasswd ファイル。設定すると「Unity 接続」画面で端末トークンを発行・無効化できる(`REGISTRY_URL` も必要) |
+| `PACKAGE_NAME_PREFIX` | `com.haoling.booth` | パッケージ名の自動生成の接頭辞(`<接頭辞>.<名前>`) |
+| `OPENROUTER_API_KEY` | (空) | 設定すると、表示名に英数字が無いときパッケージ名を OpenRouter の LLM に英語で考えさせる。未設定なら LLM は使わない |
+| `OPENROUTER_MODEL` | `liquid/lfm-3-1.7b` | 上で使うモデル |
 | `REGISTRY_TOKEN` | (空) | publish 権限を持つサービスアカウント(`publisher`)のトークン。どちらかが空だと publish は無効(503) |
 
 ## UPM 変換(`vr-upm build`)
@@ -272,3 +275,12 @@ Verdaccio のトークンは個別に失効できないので、**端末ごと�
 - htpasswd のうち `device-` で始まる行だけを管理し、`publisher` / `unity` など手書きの行には触れません。サーバーに htpasswd の書き込み権限が要るので、k8s では Verdaccio と同じ PVC / ボリュームを共有してください(Verdaccio は htpasswd の変更を自動で読み直します)
 - 設定パッケージ(`POST /api/setup-package`)は、レジストリ URL・scope・トークンを埋め込んだ Editor スクリプト入りの unitypackage を作ります。Unity に取り込むと `Packages/manifest.json` の `scopedRegistries` と `~/.upmconfig.toml` を更新し、スクリプト自身を削除します。トークンが入るのでファイルの扱いに注意してください
 - API: `GET/POST /api/tokens`、`POST /api/tokens/:id/revoke`、`POST /api/tokens/:id/restore`、`DELETE /api/tokens/:id`。未設定なら 503 `tokens-not-configured`
+
+### パッケージ名の自動生成
+
+Package 設定の画面の「表示名・README から自動で作る」ボタン(`POST /api/package-names/suggest`)で、パッケージ名を作ります。
+
+- 表示名に英数字があれば、それを小文字・ハイフン区切りにして `<PACKAGE_NAME_PREFIX>.<名前>` にします(LLM は使いません)
+- 表示名が日本語だけなどのときは、`OPENROUTER_API_KEY` があれば LLM に、表示名・ルートのフォルダ名・ファイル名・Upload 内の README(`readme*.txt/.md` などの先頭 4 KB)を渡して、英語の短い名前を考えさせます
+- LLM が使えない・失敗したときは、フォルダ名・ファイル名の英数字で作り、それも無ければ `<接頭辞>.package` にします(理由は画面に出ます)
+- 既存の Package と同じ名前になるときは `-2`, `-3` を付けます
